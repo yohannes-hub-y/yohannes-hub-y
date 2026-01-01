@@ -1,0 +1,150 @@
+<!DOCTYPE html><html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Student Daily Planner</title>
+  <style>
+    body { font-family: 'Inter', sans-serif; background: linear-gradient(135deg,#0f2027,#203a43,#2c5364); color:#fff; margin:0; }
+    .container { max-width: 900px; margin:auto; padding:30px; }
+    h1, p { text-align:center; }
+    .card { background: rgba(255,255,255,0.1); border-radius:16px; padding:20px; margin-top:25px; box-shadow:0 10px 30px rgba(0,0,0,0.3); }
+    label { display:block; margin-top:15px; }
+    input { width:100%; padding:10px; border-radius:8px; border:none; margin-top:5px; }
+    button { margin-top:20px; width:100%; padding:12px; border:none; border-radius:10px; background:#4ade80; font-weight:bold; cursor:pointer; }
+    button.secondary { background:#60a5fa; }
+    .block { background: rgba(0,0,0,0.35); padding:12px; border-radius:10px; margin-bottom:10px; }
+    .warning { background:#f97316; color:#000; padding:12px; border-radius:10px; margin-bottom:15px; font-weight:bold; }
+    .hidden { display:none; }
+    .rest { font-style: italic; color: #fffbcc; }
+  </style>
+</head>
+<body>
+<div class="container"><!-- PAGE 1: INPUTS --><div id="page-input">
+  <h1>🎓 Student Daily Planner</h1>
+  <p>Enter your day — schedule is generated automatically</p>  <div class="card">
+    <label>Wake up time</label>
+    <input type="time" id="wake" /><label>Sleep time</label>
+<input type="time" id="sleep" />
+
+<label>School time (from)</label>
+<input type="time" id="schoolStart" />
+
+<label>School time (to)</label>
+<input type="time" id="schoolEnd" />
+
+<label>Study duration (minutes, e.g., 150 for 2h30m)</label>
+<input type="number" id="studyDuration" />
+
+<label>Subjects (comma separated)</label>
+<input type="text" id="subjects" placeholder="Math, Physics, Biology" />
+
+<label>Extra activities duration (minutes)</label>
+<input type="number" id="extraDuration" />
+
+<label>Workout duration (minutes)</label>
+<input type="number" id="workoutDuration" />
+
+<button onclick="generateSchedule()">Generate Schedule</button>
+
+  </div>
+</div><!-- PAGE 2: SCHEDULE --><div id="page-schedule" class="hidden">
+  <h1>📅 Your Schedule</h1>
+  <div class="card" id="schedule"></div>
+  <button class="secondary" onclick="goBack()">⬅ Return & Edit</button>
+</div></div><script>
+const EAT = 30;
+const TOILET = 5;
+const REST = 15;
+
+function timeToMinutes(str) {
+  const [h,m] = str.split(':').map(Number);
+  return h*60 + m;
+}
+function minutesToTime(m) {
+  const h = String(Math.floor(m/60)).padStart(2,'0');
+  const min = String(m%60).padStart(2,'0');
+  return `${h}:${min}`;
+}
+
+function generateSchedule() {
+  const wake = wakeEl.value;
+  const sleep = sleepEl.value;
+  if (!wake || !sleep) return alert('Please set wake and sleep time');
+
+  let current = timeToMinutes(wake);
+  let html = '';
+  let totalLoad = 0;
+
+  // School
+  if (schoolStartEl.value && schoolEndEl.value) {
+    const s = timeToMinutes(schoolStartEl.value);
+    const e = timeToMinutes(schoolEndEl.value);
+    html += `<div class="block">${minutesToTime(s)} – ${minutesToTime(e)} | School</div>`;
+    totalLoad += (e-s);
+    current = e + EAT + TOILET;
+  }
+
+  // Study
+  if (studyDurationEl.value && subjectsEl.value) {
+    const subjects = subjectsEl.value.split(',').map(s=>s.trim()).filter(Boolean);
+    const studyTotal = Number(studyDurationEl.value);
+    const perSubject = Math.floor(studyTotal / subjects.length);
+    totalLoad += studyTotal;
+
+    subjects.forEach((sub, idx) => {
+      const end = current + perSubject;
+      html += `<div class="block">${minutesToTime(current)} – ${minutesToTime(end)} | Study: ${sub}</div>`;
+      current = end;
+      if (idx < subjects.length - 1) {
+        html += `<div class="block rest">${minutesToTime(current)} – ${minutesToTime(current+REST)} | Rest</div>`;
+        current += REST + TOILET;
+      }
+    });
+    current += EAT;
+  }
+
+  // Extra activities
+  if (extraDurationEl.value) {
+    const extraMins = Number(extraDurationEl.value);
+    html += `<div class="block">${minutesToTime(current)} – ${minutesToTime(current+extraMins)} | Extra Activities</div>`;
+    totalLoad += extraMins;
+    current += extraMins + TOILET;
+  }
+
+  // Workout
+  if (workoutDurationEl.value) {
+    const wMins = Number(workoutDurationEl.value);
+    html += `<div class="block">${minutesToTime(current)} – ${minutesToTime(current+wMins)} | Workout</div>`;
+    totalLoad += wMins;
+    current += wMins + EAT;
+  }
+
+  if (totalLoad > 600) {
+    html = `<div class="warning">⚠️ Your schedule is overloaded. Consider reducing study or activities.</div>` + html;
+  }
+
+  html += `<div class="block">${sleep} | Sleep</div>`;
+
+  scheduleEl.innerHTML = html;
+  pageInput.classList.add('hidden');
+  pageSchedule.classList.remove('hidden');
+}
+
+function goBack() {
+  pageSchedule.classList.add('hidden');
+  pageInput.classList.remove('hidden');
+}
+
+const wakeEl = document.getElementById('wake');
+const sleepEl = document.getElementById('sleep');
+const schoolStartEl = document.getElementById('schoolStart');
+const schoolEndEl = document.getElementById('schoolEnd');
+const studyDurationEl = document.getElementById('studyDuration');
+const subjectsEl = document.getElementById('subjects');
+const extraDurationEl = document.getElementById('extraDuration');
+const workoutDurationEl = document.getElementById('workoutDuration');
+const scheduleEl = document.getElementById('schedule');
+const pageInput = document.getElementById('page-input');
+const pageSchedule = document.getElementById('page-schedule');
+</script></body>
+</html>
